@@ -3,5 +3,6 @@ Options -Indexes
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule ^(app|data|tests)(/|$) - [F,L]
+RewriteRule (^|/)\.git(/|$) - [F,L]
 RewriteRule (^|/)(config\.local.*\.php|PLAN\.md|README\.md|\.gitignore)$ - [F,L]
 </IfModule>
