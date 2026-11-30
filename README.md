@@ -10,9 +10,7 @@ Asistente de turnos por chat para un centro de rehabilitación. PHP 8.1+, sin de
 5. El chat está en `https://TU-DOMINIO/turnos-bot/`.
 
 ## Actualizar a una versión nueva
-1. Renombrá la carpeta `turnos-bot` del servidor a `turnos-bot-viejo`.
-2. Subí el zip nuevo al mismo lugar y extraelo.
-3. Mové `turnos-bot-viejo/config.local.php` a la carpeta nueva y borrá la vieja.
+El servidor trae el código desde este repositorio (Git de Hostinger, rama `main`). `config.local.php` y `data/` no están en el repositorio, así que una actualización no los toca.
 
 ## Cambiar de negocio
 Editá `app/centro.json`: nombre, servicios (duraciones múltiplo de 15 minutos), profesionales con su agenda, horario de recepción, feriados, obras sociales y políticas. El diagnóstico avisa si quedó algo mal armado.
