@@ -7,6 +7,7 @@ Objetivo: bot de turnos para un centro de rehabilitación ficticio, probado desd
 - Canal de la demo: chat web. El motor (`Bot`) no depende del canal.
 - Gemini por REST (`generateContent`). El contenido del modelo se guarda y reenvía tal cual, como objeto, para conservar `thoughtSignature` (obligatoria en Gemini 3 y 4 con funciones) y que `{}` no se vuelva `[]`.
 - Las respuestas de funciones van todas juntas en un turno `user`, en el mismo orden que las llamadas.
+- 3/12: se suma Claude (Haiku 5.5) como proveedor con `app/Claude.php`, que traduce el formato Gemini al de Claude y viceversa; se elige con `proveedor` en la configuración. 19 pruebas (`php tests/prueba_claude.php`).
 - La clave vive en `config.local.php` (fuera del repo, bloqueado por `.htaccess`) o en la variable `GEMINI_API_KEY`.
 - Datos del centro en `app/centro.json`: cambiar ese archivo arma la demo de otro negocio.
 
