@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Error al hablar con Gemini. $tipo: config | cuota | red | api | vacio.
+ * Error al hablar con el modelo (Gemini o Claude; el nombre quedó de la primera versión). $tipo: config | cuota | red | api | vacio.
  */
 final class GeminiError extends RuntimeException
 {

@@ -39,7 +39,7 @@ try {
     $entrada = is_array($entrada) ? $entrada : [];
     $esPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
     $db = Db::pdo();
-    $bot = new Bot(Gemini::desdeConfig(), $db);
+    $bot = new Bot(Modelo::desdeConfig(), $db);
 
     if ($accion === 'iniciar' && $esPost) {
         $conv = $bot->crearConversacion('web');

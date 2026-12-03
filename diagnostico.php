@@ -1,6 +1,6 @@
 <?php
 // Diagnóstico de instalación. Abrir como diagnostico.php?t=EL_TOKEN
-// Hace dos llamadas reales a Gemini por carga; no muestra nunca la clave.
+// Hace llamadas reales al modelo configurado (Gemini o Claude); no muestra nunca la clave.
 // Con &medir=1 devuelve en JSON el tiempo de un pedido (lo usa la tabla de velocidad).
 declare(strict_types=1);
 
@@ -22,6 +22,16 @@ function paso(string $estado, string $titulo, string $detalle = ''): void
 }
 function consejo(GeminiError $e): string
 {
+    if (Modelo::proveedor() === 'anthropic') {
+        return match (true) {
+            stripos($e->getMessage(), 'credit') !== false => 'Se terminaron los créditos de la cuenta o el workspace llegó a su límite de gasto. Revisalo en platform.claude.com → Billing / Limits.',
+            $e->tipo === 'cuota' => 'Claude está saturado o se llegó al límite de pedidos por minuto. Probá de nuevo en un momento.',
+            $e->tipo === 'red' => 'El servidor no pudo salir a internet hacia api.anthropic.com. Probá de nuevo; si sigue, consultá a Hostinger.',
+            $e->http === 401 => 'La clave no es válida: revisá que esté bien copiada, sin espacios, y que no la hayas desactivado en la Console.',
+            $e->http === 404 => 'Ese modelo no existe para esta clave. Elegí uno de la lista y ponelo en anthropic_modelo.',
+            default => '',
+        };
+    }
     return match (true) {
         $e->tipo === 'cuota' => 'La clave funciona, pero se agotó el cupo del nivel gratuito. Mirá los límites del proyecto en AI Studio.',
         $e->tipo === 'red' => 'El servidor no pudo salir a internet hacia Google. Probá de nuevo; si sigue, consultá a Hostinger.',
@@ -43,7 +53,9 @@ if ($autorizado && isset($_GET['medir'])) {
         echo json_encode(['error' => 'Parámetros inválidos.']);
         exit;
     }
-    $g = new Gemini((string) Config::get('gemini_api_key'), $modelo, rtrim((string) Config::get('gemini_url'), '/'), $nivel, ($_GET['v4'] ?? '') === '1');
+    $g = Modelo::proveedor() === 'anthropic'
+        ? new Claude((string) Config::get('anthropic_api_key'), $modelo, rtrim((string) Config::get('anthropic_url'), '/'))
+        : new Gemini((string) Config::get('gemini_api_key'), $modelo, rtrim((string) Config::get('gemini_url'), '/'), $nivel, ($_GET['v4'] ?? '') === '1');
     try {
         $r = $g->generar('', PRUEBA);
         echo json_encode([
@@ -62,7 +74,7 @@ if ($autorizado && isset($_GET['medir'])) {
 
 if ($token === '') {
     http_response_code(503);
-    paso('mal', 'Falta configurar el acceso', 'Copiá config.local.example.php como config.local.php, completá gemini_api_key y diag_token, y abrí diagnostico.php?t=TU_TOKEN.');
+    paso('mal', 'Falta configurar el acceso', 'Copiá config.local.example.php como config.local.php, completá la clave del modelo y diag_token, y abrí diagnostico.php?t=TU_TOKEN.');
 } elseif (!$autorizado) {
     http_response_code(403);
     paso('mal', 'Token incorrecto', 'Abrí diagnostico.php?t= seguido del valor de diag_token.');
@@ -107,18 +119,21 @@ if ($token === '') {
         }
     }
 
-    // 5. Gemini
-    $gemini = Gemini::desdeConfig();
+    // 5. Modelo (Gemini o Claude, según 'proveedor')
+    $esClaude = Modelo::proveedor() === 'anthropic';
+    $nombre = $esClaude ? 'Claude' : 'Gemini';
+    $campoClave = $esClaude ? 'anthropic_api_key' : 'gemini_api_key';
+    $gemini = Modelo::desdeConfig();
     $modelo = $gemini->modelo();
-    $nivel = (string) Config::get('gemini_pensamiento');
-    if ((string) Config::get('gemini_api_key') === '') {
-        paso('mal', 'Clave de Gemini', 'Falta gemini_api_key en config.local.php.');
+    $nivel = $esClaude ? '' : (string) Config::get('gemini_pensamiento');
+    if ((string) Config::get($campoClave) === '') {
+        paso('mal', "Clave de $nombre", "Falta $campoClave en config.local.php.");
     } else {
-        paso('ok', 'Clave de Gemini cargada', 'Modelo configurado: ' . $modelo . ' · pensamiento: ' . ($nivel === '' ? 'sin indicar' : $nivel));
+        paso('ok', "Clave de $nombre cargada", 'Modelo configurado: ' . $modelo . ($esClaude ? '' : ' · pensamiento: ' . ($nivel === '' ? 'sin indicar' : $nivel)));
         $modelos = [];
         try {
             $modelos = $gemini->listarModelos();
-            $flash = array_values(array_filter($modelos, static fn (string $m): bool => str_contains($m, 'flash')
+            $flash = array_values(array_filter($modelos, static fn (string $m): bool => ($esClaude ? str_contains($m, 'claude') : str_contains($m, 'flash'))
                 && !preg_match('/image|tts|live|audio|embedding|transcribe/', $m)));
             in_array($modelo, $modelos, true)
                 ? paso('ok', 'El modelo existe para esta clave', 'Modelos disponibles para la clave: ' . count($modelos) . '.')
@@ -130,10 +145,10 @@ if ($token === '') {
         try {
             $r = $gemini->generar('', PRUEBA);
             $tokens = (int) ($r['uso']['totalTokenCount'] ?? 0);
-            paso($r['ms'] > 8000 ? 'aviso' : 'ok', 'Gemini responde', '"' . Gemini::texto($r['content']) . '" en ' . $r['ms'] . ' ms, ' . $tokens . ' tokens.'
+            paso($r['ms'] > 8000 ? 'aviso' : 'ok', "$nombre responde", '"' . Gemini::texto($r['content']) . '" en ' . $r['ms'] . ' ms, ' . $tokens . ' tokens.'
                 . ($r['ms'] > 8000 ? ' Es lento para un chat: medí la velocidad acá abajo y elegí la combinación más rápida.' : ''));
         } catch (GeminiError $e) {
-            paso('mal', 'Gemini no respondió', $e->getMessage() . ' ' . consejo($e));
+            paso('mal', "$nombre no respondió", $e->getMessage() . ' ' . consejo($e));
         }
 
         // 6. Ida y vuelta de una llamada a función, que es lo que usa el bot.
@@ -149,7 +164,7 @@ if ($token === '') {
             if ($llamadas === [] || $llamadas[0]['nombre'] !== 'sumar') {
                 paso('mal', 'Llamadas a funciones', 'El modelo no pidió la herramienta. Respondió: "' . Gemini::texto($r1['content']) . '"');
             } else {
-                $firma = str_contains((string) json_encode($r1['content']), 'thoughtSignature') ? 'con firma de pensamiento' : 'sin firma de pensamiento';
+                $firma = $esClaude ? '' : (str_contains((string) json_encode($r1['content']), 'thoughtSignature') ? ' con firma de pensamiento' : ' sin firma de pensamiento');
                 $a = (int) ($llamadas[0]['args']['a'] ?? 0);
                 $b = (int) ($llamadas[0]['args']['b'] ?? 0);
                 $historial[] = $r1['content'];
@@ -157,7 +172,7 @@ if ($token === '') {
                 $r2 = $gemini->generar('', $historial, $sumar);
                 $final = Gemini::texto($r2['content']);
                 paso(str_contains($final, (string) ($a + $b)) ? 'ok' : 'aviso', 'Llamadas a funciones, ida y vuelta',
-                    "Pidió sumar($a, $b) $firma y respondió: \"$final\" (" . ($r1['ms'] + $r2['ms']) . ' ms en total).');
+                    "Pidió sumar($a, $b)$firma y respondió: \"$final\" (" . ($r1['ms'] + $r2['ms']) . ' ms en total).');
             }
         } catch (GeminiError $e) {
             paso('mal', 'Llamadas a funciones', $e->getMessage() . ' ' . consejo($e));
@@ -167,14 +182,15 @@ if ($token === '') {
         }
 
         // 7. Combinaciones para la tabla de velocidad.
-        $velocidad = [
+        $velocidad = $esClaude ? [['m' => $modelo, 'p' => '', 'v4' => 0]] : [
             ['m' => $modelo, 'p' => $nivel, 'v4' => 0],
             ['m' => $modelo, 'p' => 'minimal', 'v4' => 0],
             ['m' => $modelo, 'p' => $nivel, 'v4' => 1],
         ];
-        $otros = array_diff(array_intersect(['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'], $modelos), [$modelo]);
+        $candidatos = $esClaude ? ['claude-haiku-5-5', 'claude-sonnet-5-5'] : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+        $otros = array_diff(array_intersect($candidatos, $modelos), [$modelo]);
         foreach ($otros as $otro) {
-            $velocidad[] = ['m' => $otro, 'p' => 'minimal', 'v4' => 0];
+            $velocidad[] = ['m' => $otro, 'p' => $esClaude ? '' : 'minimal', 'v4' => 0];
         }
         $velocidad = array_values(array_unique($velocidad, SORT_REGULAR));
     }
@@ -226,7 +242,7 @@ $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 <button id="medir">Medir velocidad</button>
 <div class="tabla">
 <table id="tabla" hidden>
-  <thead><tr><th>Modelo</th><th>Pensamiento</th><th>Total (ms)</th><th>Conexión</th><th>Espera a Google</th><th>Tokens</th><th>Nota</th></tr></thead>
+  <thead><tr><th>Modelo</th><th>Pensamiento</th><th>Total (ms)</th><th>Conexión</th><th>Espera al modelo</th><th>Tokens</th><th>Nota</th></tr></thead>
   <tbody></tbody>
 </table>
 </div>
