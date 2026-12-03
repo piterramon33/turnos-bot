@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Bucle de conversación: guarda el mensaje, llama a Gemini, ejecuta las
+ * Bucle de conversación: guarda el mensaje, llama al modelo (Gemini o Claude), ejecuta las
  * herramientas que pida y repite hasta tener una respuesta en texto.
  */
 final class Bot
@@ -14,7 +14,7 @@ final class Bot
     public const MSG_ERROR = 'Perdón, tuve un problema para procesar tu mensaje. Probá de nuevo en un ratito.';
     public const MSG_SIN_SALIDA = 'No pude resolverlo por acá. Te conviene hablarlo con recepción.';
 
-    public function __construct(private readonly Gemini $gemini, private readonly PDO $db)
+    public function __construct(private readonly Gemini|Claude $gemini, private readonly PDO $db)
     {
     }
 

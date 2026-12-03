@@ -2,6 +2,16 @@
 // Copiá este archivo como config.local.php y completá los valores.
 // config.local.php no se sube a ningún repositorio ni se comparte.
 return [
+    // Qué modelo atiende el chat: 'anthropic' (Claude) o 'gemini'.
+    'proveedor' => 'anthropic',
+
+    // Clave de la Claude Console (platform.claude.com → API keys). Empieza con sk-ant-
+    'anthropic_api_key' => '',
+
+    // Modelo de Claude. Haiku es el más rápido y barato; Sonnet razona mejor.
+    'anthropic_modelo' => 'claude-haiku-5-5',
+
+    // --- Solo si 'proveedor' => 'gemini' ---
     // Clave de Google AI Studio (aistudio.google.com → Get API key).
     'gemini_api_key' => '',
 

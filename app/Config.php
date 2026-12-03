@@ -3,13 +3,17 @@ declare(strict_types=1);
 
 /**
  * Configuración: valores por defecto, pisados por config.local.php y después
- * por variables de entorno. La clave de Gemini nunca va en el repositorio.
+ * por variables de entorno. Las claves de los modelos nunca van en el repositorio.
  */
 final class Config
 {
     private static ?array $valores = null;
 
     private const ENTORNO = [
+        'BOT_PROVEEDOR'  => 'proveedor',
+        'ANTHROPIC_API_KEY' => 'anthropic_api_key',
+        'ANTHROPIC_MODELO'  => 'anthropic_modelo',
+        'ANTHROPIC_URL'     => 'anthropic_url',
         'GEMINI_API_KEY' => 'gemini_api_key',
         'GEMINI_MODELO'  => 'gemini_modelo',
         'GEMINI_URL'     => 'gemini_url',
@@ -23,6 +27,10 @@ final class Config
             return self::$valores;
         }
         $defecto = [
+            'proveedor'           => 'gemini',   // gemini | anthropic
+            'anthropic_api_key'   => '',
+            'anthropic_modelo'    => 'claude-haiku-5-5',
+            'anthropic_url'       => 'https://api.anthropic.com',
             'gemini_api_key'      => '',
             'gemini_modelo'       => 'gemini-3.6-flash',
             'gemini_url'          => 'https://generativelanguage.googleapis.com/v1beta',
